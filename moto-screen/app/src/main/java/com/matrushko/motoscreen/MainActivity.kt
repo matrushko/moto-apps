@@ -14,6 +14,7 @@ import android.os.PowerManager
 import android.provider.Settings
 import android.speech.RecognizerIntent
 import android.view.View
+import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -21,6 +22,7 @@ import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import com.google.android.material.button.MaterialButton
 import com.google.android.material.chip.Chip
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.matrushko.motoscreen.databinding.ActivityMainBinding
@@ -30,6 +32,11 @@ class MainActivity : AppCompatActivity() {
     private lateinit var binding: ActivityMainBinding
     private lateinit var prefs: MotoPrefs
     private var suppressToggleCallbacks = false
+
+    // Temporary draft when picking a map point from inside the Add/Edit favorite dialog
+    private var pendingFavoriteIndex: Int? = null
+    private var pendingFavoriteLabel: String = ""
+    private var pickingForFavoriteDialog: Boolean = false
 
     private val stateListener: () -> Unit = {
         runOnUiThread { renderState() }
@@ -50,6 +57,43 @@ class MainActivity : AppCompatActivity() {
             if (!spoken.isNullOrEmpty()) {
                 binding.etDestination.setText(spoken)
                 launchDirectNavigation(spoken)
+            }
+        }
+    }
+
+    private val mapPickerLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode != Activity.RESULT_OK || result.data == null) {
+            pickingForFavoriteDialog = false
+            return@registerForActivityResult
+        }
+        val coords = result.data?.getStringExtra(MapPickerActivity.RESULT_COORDS).orEmpty()
+        val label = result.data?.getStringExtra(MapPickerActivity.RESULT_LABEL).orEmpty()
+        val navigateNow = result.data?.getBooleanExtra(MapPickerActivity.RESULT_NAVIGATE_NOW, false) == true
+
+        if (pickingForFavoriteDialog) {
+            pickingForFavoriteDialog = false
+            val prefillLabel = pendingFavoriteLabel.ifBlank {
+                label.substringBefore(",").trim()
+            }
+            showFavoriteDialog(
+                editIndex = pendingFavoriteIndex,
+                prefillLabel = prefillLabel,
+                prefillAddress = coords
+            )
+        } else {
+            if (coords.isNotBlank()) {
+                binding.etDestination.setText(coords)
+                if (navigateNow) {
+                    launchDirectNavigation(coords)
+                } else {
+                    Toast.makeText(
+                        this,
+                        "Punto cargado. Toca la flecha para ir o «+ Guardar destino».",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
             }
         }
     }
@@ -133,7 +177,7 @@ class MainActivity : AppCompatActivity() {
         binding.btnGoNav.setOnClickListener {
             val dest = binding.etDestination.text?.toString()?.trim().orEmpty()
             if (dest.isEmpty()) {
-                Toast.makeText(this, "Escribe o dicta un destino primero", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "Escribe, dicta o elige un punto en el mapa", Toast.LENGTH_SHORT).show()
             } else {
                 launchDirectNavigation(dest)
             }
@@ -157,6 +201,18 @@ class MainActivity : AppCompatActivity() {
                     Toast.LENGTH_SHORT
                 ).show()
             }
+        }
+
+        binding.btnPickOnMap.setOnClickListener {
+            pickingForFavoriteDialog = false
+            val intent = Intent(this, MapPickerActivity::class.java).apply {
+                putExtra(MapPickerActivity.EXTRA_PICK_ONLY, false)
+                putExtra(
+                    MapPickerActivity.EXTRA_INITIAL_ADDRESS,
+                    binding.etDestination.text?.toString()?.trim().orEmpty()
+                )
+            }
+            mapPickerLauncher.launch(intent)
         }
 
         binding.switchMaxBrightness.isChecked = prefs.maxBrightnessOnStart
@@ -241,19 +297,11 @@ class MainActivity : AppCompatActivity() {
                 isCloseIconVisible = false
                 setOnClickListener { launchDirectNavigation(fav.address) }
                 setOnLongClickListener {
-                    MaterialAlertDialogBuilder(this@MainActivity)
-                        .setTitle("Eliminar favorito")
-                        .setMessage("¿Quitar «${fav.label}» de tus destinos rápidos?")
-                        .setNegativeButton("Cancelar", null)
-                        .setPositiveButton("Eliminar") { _, _ ->
-                            val updated = prefs.getFavorites().toMutableList()
-                            if (index in updated.indices) {
-                                updated.removeAt(index)
-                                prefs.saveFavorites(updated)
-                                renderFavorites()
-                            }
-                        }
-                        .show()
+                    showFavoriteDialog(
+                        editIndex = index,
+                        prefillLabel = fav.label,
+                        prefillAddress = fav.address
+                    )
                     true
                 }
             }
@@ -266,46 +314,129 @@ class MainActivity : AppCompatActivity() {
             setTextColor(getColor(R.color.accent_amber))
             chipStrokeColor = ColorStateList.valueOf(getColor(R.color.accent_amber))
             chipStrokeWidth = resources.displayMetrics.density
-            setOnClickListener { showAddFavoriteDialog() }
+            setOnClickListener {
+                showFavoriteDialog(
+                    editIndex = null,
+                    prefillLabel = "",
+                    prefillAddress = binding.etDestination.text?.toString()?.trim().orEmpty()
+                )
+            }
         }
         group.addView(addChip)
     }
 
-    private fun showAddFavoriteDialog() {
-        val pad = (20 * resources.displayMetrics.density).toInt()
+    private fun showFavoriteDialog(
+        editIndex: Int?,
+        prefillLabel: String,
+        prefillAddress: String
+    ) {
+        val isEditing = editIndex != null
+        val density = resources.displayMetrics.density
+        val pad = (20 * density).toInt()
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(pad, pad / 2, pad, 0)
         }
         val etLabel = EditText(this).apply {
             hint = "Nombre corto (ej. Casa, Trabajo)"
+            setText(prefillLabel)
+            setSelection(text.length)
         }
         val etAddress = EditText(this).apply {
-            hint = "Dirección completa"
-            setText(binding.etDestination.text?.toString().orEmpty())
+            hint = "Dirección o coordenadas"
+            setText(prefillAddress)
+            setSelection(text.length)
         }
+        val btnMap = MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+            text = "Seleccionar punto en el mapa"
+            isAllCaps = false
+            setTextColor(getColor(R.color.accent_amber))
+            strokeColor = ColorStateList.valueOf(getColor(R.color.stroke_subtle))
+            icon = ContextCompat.getDrawable(this@MainActivity, R.drawable.ic_map_pin)
+            iconTint = ColorStateList.valueOf(getColor(R.color.accent_amber))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = (10 * density).toInt()
+            }
+        }
+
         container.addView(etLabel)
         container.addView(etAddress)
+        container.addView(btnMap)
 
-        MaterialAlertDialogBuilder(this)
-            .setTitle("Nuevo destino rápido")
+        val builder = MaterialAlertDialogBuilder(this)
+            .setTitle(if (isEditing) "Editar destino rápido" else "Nuevo destino rápido")
             .setView(container)
             .setNegativeButton("Cancelar", null)
             .setPositiveButton("Guardar") { _, _ ->
                 val label = etLabel.text.toString().trim()
                 val address = etAddress.text.toString().trim()
-                if (label.isNotEmpty() && address.isNotEmpty()) {
-                    val updated = prefs.getFavorites().toMutableList()
+                if (label.isEmpty() || address.isEmpty()) {
+                    Toast.makeText(
+                        this,
+                        "Introduce nombre y dirección o punto del mapa",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    return@setPositiveButton
+                }
+                val updated = prefs.getFavorites().toMutableList()
+                if (editIndex != null && editIndex in updated.indices) {
+                    updated[editIndex] = FavoriteDest(label, address)
+                } else {
                     updated.add(FavoriteDest(label, address))
+                }
+                prefs.saveFavorites(updated)
+                renderFavorites()
+            }
+
+        if (isEditing && editIndex != null) {
+            builder.setNeutralButton("Eliminar") { _, _ ->
+                val updated = prefs.getFavorites().toMutableList()
+                if (editIndex in updated.indices) {
+                    updated.removeAt(editIndex)
                     prefs.saveFavorites(updated)
                     renderFavorites()
                 }
             }
-            .show()
+        }
+
+        val dialog = builder.create()
+        btnMap.setOnClickListener {
+            pendingFavoriteIndex = editIndex
+            pendingFavoriteLabel = etLabel.text.toString().trim()
+            pickingForFavoriteDialog = true
+            dialog.dismiss()
+            val intent = Intent(this, MapPickerActivity::class.java).apply {
+                putExtra(MapPickerActivity.EXTRA_PICK_ONLY, true)
+                putExtra(
+                    MapPickerActivity.EXTRA_INITIAL_ADDRESS,
+                    etAddress.text.toString().trim()
+                )
+            }
+            mapPickerLauncher.launch(intent)
+        }
+        dialog.show()
+    }
+
+    private fun updateShowWhenLocked(active: Boolean) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            setShowWhenLocked(active)
+        } else {
+            @Suppress("DEPRECATION")
+            if (active) {
+                window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED)
+            } else {
+                window.clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED)
+            }
+        }
     }
 
     private fun renderState() {
         val active = MotoState.isRunning
+        updateShowWhenLocked(active)
+
         if (active) {
             binding.tvStatusBadge.setText(R.string.status_active)
             binding.tvStatusBadge.setTextColor(getColor(R.color.status_ok))
@@ -384,7 +515,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun stylePermButton(button: com.google.android.material.button.MaterialButton, granted: Boolean) {
+    private fun stylePermButton(button: MaterialButton, granted: Boolean) {
         if (granted) {
             button.setText(R.string.perm_btn_ok)
             button.isEnabled = false

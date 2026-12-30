@@ -88,31 +88,33 @@
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnToggleMoto"
                     android:layout_width="match_parent"
-                    android:layout_height="56dp"
+                    android:layout_height="76dp"
                     android:text="@string/btn_activate"
                     android:textAllCaps="false"
                     android:textColor="@color/text_on_accent"
-                    android:textSize="16sp"
+                    android:textSize="19sp"
                     android:textStyle="bold"
                     app:backgroundTint="@color/accent_amber"
-                    app:cornerRadius="12dp"
+                    app:cornerRadius="14dp"
                     app:icon="@drawable/ic_moto_tile"
                     app:iconGravity="textStart"
+                    app:iconSize="26dp"
                     app:iconTint="@color/text_on_accent" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnBlackoutNow"
                     style="@style/Widget.Material3.Button.OutlinedButton"
                     android:layout_width="match_parent"
-                    android:layout_height="48dp"
-                    android:layout_marginTop="10dp"
+                    android:layout_height="56dp"
+                    android:layout_marginTop="12dp"
                     android:text="@string/btn_blackout_now"
                     android:textAllCaps="false"
                     android:textColor="@color/text_primary"
-                    android:textSize="14sp"
-                    app:cornerRadius="12dp"
+                    android:textSize="15sp"
+                    app:cornerRadius="14dp"
                     app:icon="@drawable/ic_blackout"
                     app:iconGravity="textStart"
+                    app:iconSize="22dp"
                     app:iconTint="@color/text_primary"
                     app:strokeColor="@color/stroke_subtle" />
             </LinearLayout>
@@ -319,6 +321,22 @@
                         app:iconTint="@color/text_on_accent" />
                 </LinearLayout>
 
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnPickOnMap"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="46dp"
+                    android:layout_marginTop="10dp"
+                    android:text="Seleccionar punto en el mapa"
+                    android:textAllCaps="false"
+                    android:textColor="@color/text_primary"
+                    android:textSize="14sp"
+                    app:cornerRadius="10dp"
+                    app:icon="@drawable/ic_map_pin"
+                    app:iconGravity="textStart"
+                    app:iconTint="@color/accent_amber"
+                    app:strokeColor="@color/stroke_subtle" />
+
                 <HorizontalScrollView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -331,6 +349,14 @@
                         android:layout_height="wrap_content"
                         app:singleLine="true" />
                 </HorizontalScrollView>
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="Toca un favorito para navegar · Mantén pulsado para editar o borrar"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="11sp" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 

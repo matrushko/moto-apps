@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #1a202c;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .attrib {
+    position: fixed;
+    left: 6px;
+    bottom: 6px;
+    font: 10px sans-serif;
+    color: rgba(255,255,255,0.75);
+    background: rgba(13,17,23,0.65);
+    padding: 2px 6px;
+    border-radius: 6px;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+<canvas id="map"></canvas>
+<div class="attrib">© OpenStreetMap</div>
+<script>
+(function() {
+  const canvas = document.getElementById('map');
+  const ctx = canvas.getContext('2d');
+  const TILE_SIZE = 256;
+  const MIN_ZOOM = 4;
+  const MAX_ZOOM = 19;
+
+  let centerLat = 40.4168;
+  let centerLon = -3.7038;
+  let zoom = 6.5;
+  let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+  const tileCache = new Map();
+  const MAX_CACHE = 220;
+
+  function worldSize(z) {
+    return TILE_SIZE * Math.pow(2, z);
+  }
+  function lonToX(lon, z) {
+    return ((lon + 180) / 360) * worldSize(z);
+  }
+  function latToY(lat, z) {
+    const rad = Math.max(-85.0511, Math.min(85.0511, lat)) * Math.PI / 180;
+    return (1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) * 0.5 * worldSize(z);
+  }
+  function xToLon(x, z) {
+    return (x / worldSize(z)) * 360 - 180;
+  }
+  function yToLat(y, z) {
+    const n = Math.PI - (2 * Math.PI * y) / worldSize(z);
+    return (180 / Math.PI) * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n)));
+  }
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.floor(window.innerWidth * dpr);
+    canvas.height = Math.floor(window.innerHeight * dpr);
+    render();
+  }
+  window.addEventListener('resize', resize);
+
+  function getTile(z, x, y) {
+    const n = Math.pow(2, z);
+    const wx = ((x % n) + n) % n;
+    if (y < 0 || y >= n) return null;
+    const key = `${z}/${wx}/${y}`;
+    if (tileCache.has(key)) {
+      const entry = tileCache.get(key);
+      tileCache.delete(key);
+      tileCache.set(key, entry);
+      return entry;
+    }
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    const entry = { img, loaded: false, error: false };
+    img.onload = () => { entry.loaded = true; requestRender(); };
+    img.onerror = () => { entry.error = true; };
+    img.src = `https://tile.openstreetmap.org/${z}/${wx}/${y}.png`;
+    tileCache.set(key, entry);
+    if (tileCache.size > MAX_CACHE) {
+      const oldestKey = tileCache.keys().next().value;
+      tileCache.delete(oldestKey);
+    }
+    return entry;
+  }
+
+  let rafPending = false;
+  function requestRender() {
+    if (!rafPending) {
+      rafPending = true;
+      requestAnimationFrame(() => {
+        rafPending = false;
+        render();
+      });
+    }
+  }
+
+  function notifyHost() {
+    if (window.AndroidBridge && typeof window.AndroidBridge.onCenterChanged === 'function') {
+      window.AndroidBridge.onCenterChanged(centerLat, centerLon, zoom);
+    }
+  }
+
+  function render() {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = '#1b222c';
+    ctx.fillRect(0, 0, w, h);
+
+    const zi = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Math.round(zoom)));
+    const scale = Math.pow(2, zoom - zi);
+    const tilePx = TILE_SIZE * scale;
+
+    const cx = lonToX(centerLon, zoom);
+    const cy = latToY(centerLat, zoom);
+    const topLeftX = cx - w / 2;
+    const topLeftY = cy - h / 2;
+
+    const startTX = Math.floor(topLeftX / tilePx);
+    const endTX = Math.floor((topLeftX + w) / tilePx);
+    const startTY = Math.floor(topLeftY / tilePx);
+    const endTY = Math.floor((topLeftY + h) / tilePx);
+
+    for (let tx = startTX; tx <= endTX; tx++) {
+      for (let ty = startTY; ty <= endTY; ty++) {
+        const dx = tx * tilePx - topLeftX;
+        const dy = ty * tilePx - topLeftY;
+        const entry = getTile(zi, tx, ty);
+        if (entry && entry.loaded) {
+          ctx.drawImage(entry.img, dx, dy, tilePx + 0.5, tilePx + 0.5);
+        } else if (zi > MIN_ZOOM) {
+          // Try drawing parent tile while loading for smooth zooming
+          const pz = zi - 1;
+          const ptx = Math.floor(tx / 2);
+          const pty = Math.floor(ty / 2);
+          const pEntry = tileCache.get(`${pz}/${((ptx % Math.pow(2, pz)) + Math.pow(2, pz)) % Math.pow(2, pz)}/${pty}`);
+          if (pEntry && pEntry.loaded) {
+            const sx = (tx - ptx * 2) * (TILE_SIZE / 2);
+            const sy = (ty - pty * 2) * (TILE_SIZE / 2);
+            ctx.drawImage(pEntry.img, sx, sy, TILE_SIZE / 2, TILE_SIZE / 2, dx, dy, tilePx + 0.5, tilePx + 0.5);
+          }
+        }
+      }
+    }
+  }
+
+  function panBy(dx, dy) {
+    const cx = lonToX(centerLon, zoom) - dx;
+    const cy = latToY(centerLat, zoom) - dy;
+    centerLon = ((xToLon(cx, zoom) + 540) % 360) - 180;
+    centerLat = Math.max(-85.0, Math.min(85.0, yToLat(cy, zoom)));
+    requestRender();
+    notifyHost();
+  }
+
+  function zoomAround(newZoom, screenX, screenY) {
+    const clamped = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, newZoom));
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const oldX = lonToX(centerLon, zoom) + (screenX - w / 2);
+    const oldY = latToY(centerLat, zoom) + (screenY - h / 2);
+    const focusLon = xToLon(oldX, zoom);
+    const focusLat = yToLat(oldY, zoom);
+
+    zoom = clamped;
+    const newFocusX = lonToX(focusLon, zoom);
+    const newFocusY = latToY(focusLat, zoom);
+    centerLon = ((xToLon(newFocusX - (screenX - w / 2), zoom) + 540) % 360) - 180;
+    centerLat = Math.max(-85.0, Math.min(85.0, yToLat(newFocusY - (screenY - h / 2), zoom)));
+    requestRender();
+    notifyHost();
+  }
+
+  // Touch & pointer handling (drag + 2-finger pinch + double-tap zoom)
+  let activePointers = new Map();
+  let lastPinchDist = null;
+  let lastPinchMid = null;
+  let lastTapTime = 0;
+
+  canvas.addEventListener('pointerdown', (e) => {
+    canvas.setPointerCapture(e.pointerId);
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (activePointers.size === 1) {
+      const now = Date.now();
+      if (now - lastTapTime < 300) {
+        zoomAround(zoom + 1.2, e.clientX, e.clientY);
+        lastTapTime = 0;
+      } else {
+        lastTapTime = now;
+      }
+    } else if (activePointers.size === 2) {
+      const pts = Array.from(activePointers.values());
+      lastPinchDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      lastPinchMid = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
+    }
+  });
+
+  canvas.addEventListener('pointermove', (e) => {
+    if (!activePointers.has(e.pointerId)) return;
+    const prev = activePointers.get(e.pointerId);
+    const curr = { x: e.clientX, y: e.clientY };
+    activePointers.set(e.pointerId, curr);
+
+    if (activePointers.size === 1) {
+      panBy(curr.x - prev.x, curr.y - prev.y);
+    } else if (activePointers.size === 2) {
+      const pts = Array.from(activePointers.values());
+      const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      const mid = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
+      if (lastPinchDist && dist > 10) {
+        const dz = Math.log2(dist / lastPinchDist);
+        if (lastPinchMid) {
+          panBy(mid.x - lastPinchMid.x, mid.y - lastPinchMid.y);
+        }
+        zoomAround(zoom + dz, mid.x, mid.y);
+      }
+      lastPinchDist = dist;
+      lastPinchMid = mid;
+    }
+  });
+
+  function endPointer(e) {
+    activePointers.delete(e.pointerId);
+    if (activePointers.size < 2) {
+      lastPinchDist = null;
+      lastPinchMid = null;
+    }
+  }
+  canvas.addEventListener('pointerup', endPointer);
+  canvas.addEventListener('pointercancel', endPointer);
+
+  window.setMapCenter = function(lat, lon, z) {
+    centerLat = Math.max(-85.0, Math.min(85.0, lat));
+    centerLon = lon;
+    if (typeof z === 'number') {
+      zoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, z));
+    }
+    requestRender();
+    notifyHost();
+  };
+
+  window.zoomDelta = function(delta) {
+    zoomAround(zoom + delta, window.innerWidth / 2, window.innerHeight / 2);
+  };
+
+  resize();
+  notifyHost();
+})();
+</script>
+</body>
+</html>
