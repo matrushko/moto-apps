@@ -33,8 +33,8 @@ class MapPickerActivity : AppCompatActivity() {
     private val ioExecutor = Executors.newSingleThreadExecutor()
     private var geocodeRunnable: Runnable? = null
 
-    private var currentLat: Double = 40.4168
-    private var currentLon: Double = -3.7038
+    private var currentLat: Double = MURCIA_LAT
+    private var currentLon: Double = MURCIA_LON
     private var lastResolvedLabel: String = ""
     private var pickOnly: Boolean = false
     private var mapReady: Boolean = false
@@ -70,7 +70,7 @@ class MapPickerActivity : AppCompatActivity() {
         val webView = binding.mapWebView
         webView.settings.javaScriptEnabled = true
         webView.settings.domStorageEnabled = true
-        webView.settings.userAgentString = "MotoScreen/1.1.0 (Android; $packageName)"
+        webView.settings.userAgentString = "MotoScreen/1.2.2 (Android; $packageName)"
         webView.addJavascriptInterface(MapBridge(), "AndroidBridge")
 
         webView.webViewClient = object : WebViewClient() {
@@ -79,10 +79,8 @@ class MapPickerActivity : AppCompatActivity() {
                 val initialCoords = parseCoords(intent.getStringExtra(EXTRA_INITIAL_ADDRESS))
                 if (initialCoords != null) {
                     setMapCenter(initialCoords.first, initialCoords.second, 16.0)
-                } else if (hasLocationPermission() && centerOnMyLocation()) {
-                    // Centered on last known location
                 } else {
-                    setMapCenter(40.4168, -3.7038, 6.5)
+                    setMapCenter(MURCIA_LAT, MURCIA_LON, 14.0)
                 }
             }
         }
@@ -295,6 +293,9 @@ class MapPickerActivity : AppCompatActivity() {
     }
 
     companion object {
+        private const val MURCIA_LAT = 37.9840
+        private const val MURCIA_LON = -1.1286
+
         const val EXTRA_PICK_ONLY = "extra_pick_only"
         const val EXTRA_INITIAL_ADDRESS = "extra_initial_address"
         const val RESULT_COORDS = "result_coords"
