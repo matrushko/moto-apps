@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MotoScreen</string>
+    <string name="app_subtitle">Pantalla siempre activa y brillo directo para moto</string>
+    <string name="tile_label">Modo Moto</string>
+
+    <string name="status_active">ACTIVO</string>
+    <string name="status_inactive">INACTIVO</string>
+    <string name="status_desc_active">Pantalla siempre encendida aunque salgas del GPS.</string>
+    <string name="status_desc_inactive">Actívalo antes de subir a la moto para evitar bloqueos.</string>
+
+    <string name="btn_activate">Activar Modo Moto</string>
+    <string name="btn_deactivate">Desactivar Modo Moto</string>
+    <string name="btn_blackout_now">Pantalla negra ahora</string>
+
+    <string name="section_brightness">Brillo en Modo Moto</string>
+    <string name="brightness_desc">Sube al máximo al activar; al desactivar vuelve a tu brillo normal.</string>
+    <string name="brightness_max">100%</string>
+    <string name="brightness_mid">50%</string>
+    <string name="brightness_low">15%</string>
+    <string name="brightness_auto">Auto</string>
+
+    <string name="section_options">Opciones</string>
+    <string name="opt_max_brightness_title">Brillo al máximo al activar</string>
+    <string name="opt_max_brightness_desc">Pone el brillo al 100% automáticamente al iniciar Modo Moto</string>
+    <string name="opt_floating_title">Botón flotante en el borde</string>
+    <string name="opt_floating_desc">Acceso rápido a pantalla negra y cambio directo de brillo sin bajar la cortinilla</string>
+    <string name="opt_wake_gesture_title">Salir de pantalla negra</string>
+    <string name="opt_wake_double_tap">Doble toque</string>
+    <string name="opt_wake_long_press">Mantener 1s</string>
+
+    <string name="section_permissions">Permisos necesarios</string>
+    <string name="perm_all_ready">Todos los permisos listos</string>
+    <string name="perm_overlay_title">Mostrar sobre otras apps</string>
+    <string name="perm_overlay_desc">Necesario para mantener pantalla activa, brillo directo y pantalla negra</string>
+    <string name="perm_notif_title">Notificaciones</string>
+    <string name="perm_notif_desc">Controles rápidos de brillo y pantalla negra desde la barra superior</string>
+    <string name="perm_battery_title">Sin restricciones de batería (Xiaomi)</string>
+    <string name="perm_battery_desc">Evita que HyperOS / MIUI cierre el servicio en segundo plano</string>
+    <string name="perm_btn_grant">Activar</string>
+    <string name="perm_btn_ok">Listo</string>
+
+    <string name="notif_channel_name">Modo Moto activo</string>
+    <string name="notif_channel_desc">Mantiene la pantalla encendida mientras conduces</string>
+    <string name="notif_title">Modo Moto activo · Brillo %1$s</string>
+    <string name="notif_text">Pantalla siempre encendida. Usa los botones rápidos o el borde flotante.</string>
+    <string name="notif_action_blackout">Pantalla negra</string>
+    <string name="notif_action_brightness">Brillo</string>
+    <string name="notif_action_stop">Desactivar</string>
+
+    <string name="blackout_hint_double">Doble toque para volver</string>
+    <string name="blackout_hint_long">Mantén pulsado 1s para volver</string>
+    <string name="toast_need_overlay">Activa primero "Mostrar sobre otras apps" para usar la pantalla negra</string>
+    <string name="tip_footer">Consejo: añade «Modo Moto» a los Ajustes Rápidos de Android. El botón flotante se puede arrastrar al borde izquierdo o derecho.</string>
+</resources>

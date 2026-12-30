@@ -1,0 +1,1 @@
+# MotoScreen ProGuard rules
