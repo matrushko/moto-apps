@@ -215,6 +215,15 @@ class MainActivity : AppCompatActivity() {
             mapPickerLauncher.launch(intent)
         }
 
+        binding.toggleNavApp.addOnButtonCheckedListener { _, checkedId, isChecked ->
+            if (suppressToggleCallbacks || !isChecked) return@addOnButtonCheckedListener
+            prefs.navApp = if (checkedId == R.id.btnNavWaze) {
+                NavApp.WAZE
+            } else {
+                NavApp.GOOGLE_MAPS
+            }
+        }
+
         binding.switchMaxBrightness.isChecked = prefs.maxBrightnessOnStart
         binding.switchMaxBrightness.setOnCheckedChangeListener { _, isChecked ->
             prefs.maxBrightnessOnStart = isChecked
@@ -267,6 +276,37 @@ class MainActivity : AppCompatActivity() {
         if (!MotoState.isRunning) {
             startMotoService()
         }
+        if (prefs.navApp == NavApp.WAZE) {
+            launchWaze(destination)
+        } else {
+            launchGoogleMaps(destination)
+        }
+    }
+
+    private fun launchWaze(destination: String) {
+        val coords = parseLatLon(destination)
+        val wazeUri = if (coords != null) {
+            Uri.parse("https://waze.com/ul?ll=${coords.first},${coords.second}&navigate=yes")
+        } else {
+            Uri.parse("https://waze.com/ul?q=${Uri.encode(destination)}&navigate=yes")
+        }
+        val wazeIntent = Intent(Intent.ACTION_VIEW, wazeUri).apply {
+            setPackage("com.waze")
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        try {
+            startActivity(wazeIntent)
+        } catch (_: Exception) {
+            Toast.makeText(
+                this,
+                "Waze no está instalado; abriendo en Google Maps",
+                Toast.LENGTH_SHORT
+            ).show()
+            launchGoogleMaps(destination)
+        }
+    }
+
+    private fun launchGoogleMaps(destination: String) {
         val uri = Uri.parse("google.navigation:q=${Uri.encode(destination)}&mode=d")
         val mapsIntent = Intent(Intent.ACTION_VIEW, uri).apply {
             setPackage("com.google.android.apps.maps")
@@ -280,6 +320,15 @@ class MainActivity : AppCompatActivity() {
             )
             startActivity(Intent(Intent.ACTION_VIEW, fallbackUri))
         }
+    }
+
+    private fun parseLatLon(raw: String): Pair<Double, Double>? {
+        val parts = raw.split(",")
+        if (parts.size != 2) return null
+        val lat = parts[0].trim().toDoubleOrNull() ?: return null
+        val lon = parts[1].trim().toDoubleOrNull() ?: return null
+        if (lat !in -90.0..90.0 || lon !in -180.0..180.0) return null
+        return Pair(lat, lon)
     }
 
     private fun renderFavorites() {
@@ -480,6 +529,13 @@ class MainActivity : AppCompatActivity() {
             R.id.btnWakeDoubleTap
         }
         binding.toggleWakeGesture.check(wakeBtnId)
+
+        val navBtnId = if (prefs.navApp == NavApp.WAZE) {
+            R.id.btnNavWaze
+        } else {
+            R.id.btnNavMaps
+        }
+        binding.toggleNavApp.check(navBtnId)
         suppressToggleCallbacks = false
     }
 

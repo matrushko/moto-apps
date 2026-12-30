@@ -33,6 +33,16 @@ enum class WakeGesture {
     }
 }
 
+enum class NavApp(val displayName: String) {
+    GOOGLE_MAPS("Google Maps"),
+    WAZE("Waze");
+
+    companion object {
+        fun fromName(name: String?): NavApp =
+            entries.firstOrNull { it.name == name } ?: GOOGLE_MAPS
+    }
+}
+
 data class FavoriteDest(val label: String, val address: String)
 
 object MotoState {
@@ -90,6 +100,10 @@ class MotoPrefs(context: Context) {
         get() = WakeGesture.fromName(prefs.getString(KEY_WAKE_GESTURE, WakeGesture.DOUBLE_TAP.name))
         set(value) = prefs.edit().putString(KEY_WAKE_GESTURE, value.name).apply()
 
+    var navApp: NavApp
+        get() = NavApp.fromName(prefs.getString(KEY_NAV_APP, NavApp.GOOGLE_MAPS.name))
+        set(value) = prefs.edit().putString(KEY_NAV_APP, value.name).apply()
+
     var floatingOnRight: Boolean
         get() = prefs.getBoolean(KEY_FLOATING_RIGHT, true)
         set(value) = prefs.edit().putBoolean(KEY_FLOATING_RIGHT, value).apply()
@@ -129,6 +143,7 @@ class MotoPrefs(context: Context) {
         private const val KEY_BRIGHTNESS_LEVEL = "brightness_level"
         private const val KEY_SHOW_FLOATING = "show_floating"
         private const val KEY_WAKE_GESTURE = "wake_gesture"
+        private const val KEY_NAV_APP = "nav_app"
         private const val KEY_FLOATING_RIGHT = "floating_right"
         private const val KEY_FLOATING_Y = "floating_y"
         private const val KEY_FAVORITES = "favorites_json"
